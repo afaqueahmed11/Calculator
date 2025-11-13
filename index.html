@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Area & Perimeter Calculator</title>
+  <style>
+    /* Simple modern look, minimal CSS */
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; margin: 24px; background:#f7f8fb; color:#111; }
+    .card { background:white; border-radius:12px; padding:18px; box-shadow:0 6px 18px rgba(20,20,50,0.08); max-width:900px; margin:auto; }
+    h1 { margin:0 0 12px 0; font-size:22px; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; }
+    label { display:block; font-size:13px; margin-bottom:6px; }
+    input[type="number"], select { padding:8px 10px; border-radius:8px; border:1px solid #ddd; min-width:140px; }
+    .controls { margin-top:12px; }
+    button { padding:10px 14px; border-radius:10px; border:0; background:#2563eb; color:white; cursor:pointer; }
+    .result { margin-top:18px; padding:12px; border-radius:10px; background:#f1f5ff; }
+    .hidden{ display:none; }
+    .field { min-width:160px; }
+    .small { font-size:13px; color:#444; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    td,th { padding:8px; border-bottom:1px solid #eee; text-align:left; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Area & Perimeter Calculator</h1>
+    <div class="small">Choose a shape, enter parameters, then <strong>Calculate</strong>.</div>
+
+    <div style="margin-top:14px;">
+      <label for="shape">Shape</label>
+      <select id="shape">
+        <option value="square">Square</option>
+        <option value="rectangle">Rectangle</option>
+        <option value="circle">Circle</option>
+        <option value="triangle">Triangle</option>
+        <option value="parallelogram">Parallelogram</option>
+      </select>
+    </div>
+
+    <div id="params" style="margin-top:12px;">
+      <!-- parameter controls will be injected here -->
+    </div>
+
+    <div class="controls">
+      <button id="calcBtn">Calculate</button>
+      <button id="clearBtn" style="background:#e5e7eb;color:#111;margin-left:8px;">Clear</button>
+    </div>
+
+    <div id="output" class="result hidden"></div>
+  </div>
+
+<script>
+const paramsDiv = document.getElementById('params');
+const shapeEl = document.getElementById('shape');
+const output = document.getElementById('output');
+
+function el(tag, inner='', attrs={}) {
+  const e = document.createElement(tag);
+  if (typeof inner === 'string') e.innerHTML = inner;
+  else if (inner) e.appendChild(inner);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function numberField(id, label, placeholder='') {
+  const wrap = el('div', '', {class: 'field'});
+  wrap.style.display = 'inline-block';
+  wrap.style.marginRight = '12px';
+  wrap.innerHTML = `<label for="${id}">${label}</label>`;
+  const input = el('input', '', {id, type: 'number', step: 'any', placeholder});
+  wrap.appendChild(input);
+  return wrap;
+}
+
+function buildParams() {
+  paramsDiv.innerHTML = '';
+  const shape = shapeEl.value;
+  if (shape === 'square') {
+    paramsDiv.appendChild(numberField('side','Side (a)'));
+  } else if (shape === 'rectangle') {
+    paramsDiv.appendChild(numberField('length','Length (l)'));
+    paramsDiv.appendChild(numberField('width','Width (w)'));
+  } else if (shape === 'circle') {
+    paramsDiv.appendChild(numberField('radius','Radius (r)'));
+  } else if (shape === 'parallelogram') {
+    paramsDiv.appendChild(numberField('base','Base (b)'));
+    paramsDiv.appendChild(numberField('height','Height (h)'));
+    paramsDiv.appendChild(numberField('side','Side length (for perimeter)'));
+  } else if (shape === 'triangle') {
+    // provide mode selector
+    const modeWrap = el('div');
+    modeWrap.innerHTML = `<label for="triMode">Triangle mode</label>`;
+    const sel = el('select', '', {id:'triMode'});
+    sel.innerHTML = `<option value="sides">By three sides (Heron)</option>
+                     <option value="base_height">By base & height</option>`;
+    modeWrap.appendChild(sel);
+    paramsDiv.appendChild(modeWrap);
+
+    const sidesDiv = el('div',{id:'sidesDiv'});
+    sidesDiv.appendChild(numberField('a','Side a'));
+    sidesDiv.appendChild(numberField('b','Side b'));
+    sidesDiv.appendChild(numberField('c','Side c'));
+    paramsDiv.appendChild(sidesDiv);
+
+    const bhDiv = el('div',{id:'bhDiv', style:'display:none;'});
+    bhDiv.appendChild(numberField('base','Base (b)'));
+    bhDiv.appendChild(numberField('height','Height (h)'));
+    // optional sides for perimeter
+    bhDiv.appendChild(numberField('sa','Side a (optional)'));
+    bhDiv.appendChild(numberField('sb','Side b (optional)'));
+    bhDiv.appendChild(numberField('sc','Side c (optional)'));
+    paramsDiv.appendChild(bhDiv);
+
+    sel.addEventListener('change', ()=>{
+      const mode = sel.value;
+      sidesDiv.style.display = (mode==='sides') ? 'block' : 'none';
+      bhDiv.style.display = (mode==='base_height') ? 'block' : 'none';
+    });
+  }
+}
+
+shapeEl.addEventListener('change', buildParams);
+buildParams();
+
+document.getElementById('calcBtn').addEventListener('click', async ()=>{
+  const shape = shapeEl.value;
+  let params = {};
+
+  function getVal(id){ const e = document.getElementById(id); return e ? e.value : ''; }
+
+  try {
+    if (shape === 'square') {
+      params.side = getVal('side') || 0;
+    } else if (shape === 'rectangle') {
+      params.length = getVal('length') || 0;
+      params.width = getVal('width') || 0;
+    } else if (shape === 'circle') {
+      params.radius = getVal('radius') || 0;
+    } else if (shape === 'parallelogram') {
+      params.base = getVal('base') || 0;
+      params.height = getVal('height') || 0;
+      params.side = getVal('side') || 0;
+    } else if (shape === 'triangle') {
+      const mode = document.getElementById('triMode').value;
+      params.mode = mode;
+      if (mode === 'sides') {
+        params.a = getVal('a') || 0;
+        params.b = getVal('b') || 0;
+        params.c = getVal('c') || 0;
+      } else {
+        params.base = getVal('base') || 0;
+        params.height = getVal('height') || 0;
+        // optional sides for perimeter
+        if (getVal('sa')) params.a = getVal('sa');
+        if (getVal('sb')) params.b = getVal('sb');
+        if (getVal('sc')) params.c = getVal('sc');
+      }
+    }
+
+    // send AJAX POST
+    const resp = await fetch('/api/calc', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({shape, params})
+    });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || 'Calculation error');
+    // show results in table
+    const res = data.result;
+    output.classList.remove('hidden');
+    let html = `<strong>Shape:</strong> ${data.shape}<br><table>`;
+    for (const k in res) {
+      html += `<tr><th>${k}</th><td>${res[k] === null ? '—' : res[k]}</td></tr>`;
+    }
+    html += `</table>`;
+    output.innerHTML = html;
+  } catch (err) {
+    output.classList.remove('hidden');
+    output.innerHTML = `<strong style="color:#a00">Error:</strong> ${err.message}`;
+  }
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  buildParams();
+  output.classList.add('hidden');
+  output.innerHTML = '';
+});
+</script>
+</body>
+</html>
